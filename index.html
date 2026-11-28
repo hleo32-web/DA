@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Minecraft 3D Mini - Three.js</title>
+    <!-- Tải thư viện Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&family=Inter:wght@400;600;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #87CEEB;
+            font-family: 'Inter', sans-serif;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Giao diện HUD trong game */
+        #hud {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Tâm ngắm ở giữa màn hình */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            mix-blend-mode: difference;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+        }
+        #crosshair::before {
+            top: 9px;
+            left: 0;
+            width: 20px;
+            height: 2px;
+        }
+        #crosshair::after {
+            top: 0;
+            left: 9px;
+            width: 2px;
+            height: 20px;
+        }
+
+        /* Bảng thông tin FPS và tọa độ */
+        #debug-info {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(0, 0, 0, 0.45);
+            color: #ffffff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: 'VT323', monospace;
+            font-size: 18px;
+            line-height: 1.3;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        /* Nút mở menu tạm dừng trên góc phải */
+        #top-actions {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .hud-btn {
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-family: 'VT323', monospace;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .hud-btn:hover {
+            background: rgba(0, 0, 0, 0.75);
+            border-color: #fff;
+        }
+
+        /* Thanh công cụ Hotbar phía dưới */
+        #hotbar-container {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        #selected-block-name {
+            color: #fff;
+            font-family: 'VT323', monospace;
+            font-size: 22px;
+            text-shadow: 2px 2px 0px #000;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 2px 10px;
+            border-radius: 4px;
+        }
+
+        #hotbar {
+            display: flex;
+            background: rgba(30, 30, 30, 0.8);
+            padding: 5px;
+            border-radius: 8px;
+            border: 3px solid #555;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+            gap: 5px;
+        }
+
+        .slot {
+            width: 52px;
+            height: 52px;
+            background: rgba(139, 139, 139, 0.4);
+            border: 3px solid #373737;
+            border-radius: 4px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .slot.active {
+            border-color: #ffffff;
+            background: rgba(255, 255, 255, 0.25);
+            transform: scale(1.08);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            z-index: 2;
+        }
+
+        .slot-key {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            color: #fff;
+            font-family: 'VT323', monospace;
+            font-size: 16px;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        .slot-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 3px;
+            box-shadow: inset -3px -3px 0px rgba(0,0,0,0.25), inset 3px 3px 0px rgba(255,255,255,0.25);
+        }
+
+        /* Màn hình bắt đầu / Tạm dừng */
+        #overlay-menu {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            padding: 16px;
+        }
+
+        .menu-card {
+            background: #2b2b2b;
+            border: 4px solid #1a1a1a;
+            box-shadow: inset 0 0 0 3px #4a4a4a, 0 20px 40px rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            max-width: 540px;
+            width: 100%;
+            padding: 28px;
+            color: #f1f5f9;
+            text-align: center;
+        }
+
+        .game-title {
+            font-family: 'VT323', monospace;
+            font-size: 48px;
+            color: #55ff55;
+            text-shadow: 3px 3px 0px #1e4d1e;
+            letter-spacing: 2px;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            color: #cbd5e1;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            text-align: left;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 22px;
+            border: 2px solid #3f3f3f;
+        }
+
+        .control-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #e2e8f0;
+        }
+
+        .key-badge {
+            background: #475569;
+            border-bottom: 3px solid #1e293b;
+            color: #fff;
+            font-family: 'VT323', monospace;
+            font-size: 16px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            min-width: 28px;
+            text-align: center;
+            display: inline-block;
+        }
+
+        .play-btn {
+            width: 100%;
+            padding: 14px 24px;
+            font-family: 'VT323', monospace;
+            font-size: 28px;
+            color: #ffffff;
+            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+            border: 3px solid #14532d;
+            border-bottom-width: 6px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-shadow: 2px 2px 0 #14532d;
+            transition: transform 0.1s, filter 0.1s;
+        }
+
+        .play-btn:hover {
+            filter: brightness(1.08);
+        }
+
+        .play-btn:active {
+            transform: translateY(3px);
+            border-bottom-width: 3px;
+        }
+
+        .secondary-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .sec-btn {
+            flex: 1;
+            padding: 10px;
+            font-family: 'VT323', monospace;
+            font-size: 20px;
+            color: #e2e8f0;
+            background: #475569;
+            border: 2px solid #1e293b;
+            border-bottom-width: 4px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .sec-btn:hover {
+            background: #64748b;
+        }
+
+        /* Điều khiển cảm ứng cho thiết bị di động */
+        #mobile-controls {
+            display: none;
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        @media (max-width: 768px), (pointer: coarse) {
+            #mobile-controls {
+                display: block;
+            }
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+            .slot {
+                width: 44px;
+                height: 44px;
+            }
+        }
+
+        .dpad {
+            position: absolute;
+            bottom: 95px;
+            left: 18px;
+            width: 130px;
+            height: 130px;
+            pointer-events: auto;
+        }
+
+        .dpad-btn {
+            position: absolute;
+            width: 42px;
+            height: 42px;
+            background: rgba(255, 255, 255, 0.25);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+        .dpad-btn:active { background: rgba(255, 255, 255, 0.5); }
+        #btn-up { top: 0; left: 44px; }
+        #btn-down { bottom: 0; left: 44px; }
+        #btn-left { top: 44px; left: 0; }
+        #btn-right { top: 44px; right: 0; }
+
+        .action-pad {
+            position: absolute;
+            bottom: 95px;
+            right: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .mob-act-btn {
+            padding: 12px 16px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 8px;
+            color: white;
+            font-family: 'VT323', monospace;
+            font-size: 18px;
+        }
+        .mob-act-btn:active { background: rgba(255, 255, 255, 0.3); }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas hiển thị thế giới 3D -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Giao diện HUD trong game -->
+    <div id="hud">
+        <div id="crosshair"></div>
+
+        <div id="debug-info">
+            <div>FPS: <span id="fps-val">60</span></div>
+            <div>Tọa độ: <span id="pos-val">0, 0, 0</span></div>
+            <div>Khối: <span id="block-count">0</span></div>
+        </div>
+
+        <div id="top-actions">
+            <button class="hud-btn" id="sound-toggle-btn">Âm thanh: BẬT</button>
+            <button class="hud-btn" id="menu-open-btn">Menu (ESC)</button>
+        </div>
+
+        <!-- Thanh công cụ chọn khối -->
+        <div id="hotbar-container">
+            <div id="selected-block-name">Cỏ</div>
+            <div id="hotbar">
+                <!-- Các ô vật phẩm được tạo tự động bằng JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Điều khiển cảm ứng cho điện thoại/máy tính bảng -->
+    <div id="mobile-controls">
+        <div class="dpad">
+            <button class="dpad-btn" id="btn-up">▲</button>
+            <button class="dpad-btn" id="btn-left">◀</button>
+            <button class="dpad-btn" id="btn-right">▶</button>
+            <button class="dpad-btn" id="btn-down">▼</button>
+        </div>
+        <div class="action-pad">
+            <button class="mob-act-btn" id="btn-mob-jump">NHẢY</button>
+            <button class="mob-act-btn" id="btn-mob-break">ĐẬP KHỐI</button>
+            <button class="mob-act-btn" id="btn-mob-place">ĐẶT KHỐI</button>
+        </div>
+    </div>
+
+    <!-- Màn hình bắt đầu & Hướng dẫn -->
+    <div id="overlay-menu">
+        <div class="menu-card">
+            <h1 class="game-title">MINECRAFT 3D MINI</h1>
+            <p class="subtitle">Khám phá, khai thác và xây dựng thế giới khối vuông của riêng bạn</p>
+
+            <div class="controls-grid">
+                <div class="control-item"><span class="key-badge">W A S D</span> Di chuyển nhân vật</div>
+                <div class="control-item"><span class="key-badge">Chuột</span> Xoay góc nhìn</div>
+                <div class="control-item"><span class="key-badge">Space</span> Nhảy lên</div>
+                <div class="control-item"><span class="key-badge">Chuột Trái</span> Phá hủy khối</div>
+                <div class="control-item"><span class="key-badge">Chuột Phải / E</span> Đặt khối mới</div>
+                <div class="control-item"><span class="key-badge">1 - 6 / Cuộn</span> Chọn loại khối</div>
+            </div>
+
+            <button class="play-btn" id="start-btn">BẮT ĐẦU CHƠI</button>
+
+            <div class="secondary-actions">
+                <button class="sec-btn" id="regen-world-btn">Tạo thế giới mới</button>
+                <button class="sec-btn" id="reset-pos-btn">Về vị trí xuất phát</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH TỔNG HỢP (WEB AUDIO API)
+         * Tạo hiệu ứng âm thanh đặt khối, phá khối và bước chân không cần file âm thanh ngoài
+         */
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playBlockSound(type = 'place', blockId = 'grass') {
+                if (!this.enabled) return;
+                this.init();
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // Điều chỉnh tần số theo loại vật liệu
+                let baseFreq = 180;
+                if (blockId === 'stone' || blockId === 'brick') baseFreq = 320;
+                else if (blockId === 'wood') baseFreq = 240;
+                else if (blockId === 'leaves') baseFreq = 450;
+
+                if (type === 'break') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(baseFreq, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                } else if (type === 'place') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(baseFreq * 0.8, now);
+                    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.4, now + 0.08);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                } else if (type === 'jump') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(280, now + 0.1);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                }
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+        }
+
+        const soundFX = new SoundEffects();
+
+        /**
+         * TẠO TEXTURE PIXEL ART BẰNG CANVAS
+         * Giúp các khối có vân bề mặt chân thực giống Minecraft mà không cần tải ảnh ngoài
+         */
+        function createBlockTexture(type) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+
+            const drawNoise = (baseColors, density = 1) => {
+                for (let x = 0; x < 16; x++) {
+                    for (let y = 0; y < 16; y++) {
+                        if (Math.random() <= density) {
+                            ctx.fillStyle = baseColors[Math.floor(Math.random() * baseColors.length)];
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    }
+                }
+            };
+
+            switch (type) {
+                case 'grass_top':
+                    drawNoise(['#559e35', '#4c8e2f', '#63b040', '#448029']);
+                    break;
+                case 'grass_side':
+                    // Phần đất bên dưới
+                    drawNoise(['#866043', '#79553a', '#936a4b', '#6d4c33']);
+                    // Lớp cỏ phủ phía trên
+                    for (let x = 0; x < 16; x++) {
+                        const drop = 3 + Math.floor(Math.random() * 3);
+                        for (let y = 0; y < drop; y++) {
+                            ctx.fillStyle = y % 2 === 0 ? '#559e35' : '#4c8e2f';
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    }
+                    break;
+                case 'dirt':
+                    drawNoise(['#866043', '#79553a', '#936a4b', '#6d4c33']);
+                    break;
+                case 'stone':
+                    drawNoise(['#888888', '#7c7c7c', '#959595', '#6e6e6e']);
+                    break;
+                case 'wood_side':
+                    for (let x = 0; x < 16; x++) {
+                        const col = x % 2 === 0 ? '#6b5130' : '#584225';
+                        ctx.fillStyle = col;
+                        ctx.fillRect(x, 0, 1, 16);
+                    }
+                    drawNoise(['#4a361d', '#7a5d38'], 0.25);
+                    break;
+                case 'wood_top':
+                    ctx.fillStyle = '#a88754';
+                    ctx.fillRect(0, 0, 16, 16);
+                    ctx.strokeStyle = '#6b5130';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(2.5, 2.5, 11, 11);
+                    ctx.strokeRect(5.5, 5.5, 5, 5);
+                    break;
+                case 'brick':
+                    ctx.fillStyle = '#b5b5b5'; // Vữa xi măng
+                    ctx.fillRect(0, 0, 16, 16);
+                    const brickColors = ['#9c4738', '#8c3d30', '#ad5242'];
+                    for (let row = 0; row < 4; row++) {
+                        const y = row * 4;
+                        const offset = (row % 2) * 4;
+                        for (let col = -1; col < 3; col++) {
+                            ctx.fillStyle = brickColors[(row + col + 4) % brickColors.length];
+                            ctx.fillRect(col * 8 + offset + 1, y + 1, 7, 3);
+                        }
+                    }
+                    break;
+                case 'leaves':
+                    drawNoise(['#3a7d23', '#2e661b', '#48962d', '#245214']);
+                    break;
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.magFilter = THREE.NearestFilter;
+            texture.minFilter = THREE.NearestFilter;
+            return texture;
+        }
+
+        // Danh sách các loại khối trong thanh công cụ
+        const BLOCK_TYPES = [
+            { id: 'grass', name: 'Cỏ', iconColor: '#559e35' },
+            { id: 'dirt', name: 'Đất', iconColor: '#866043' },
+            { id: 'stone', name: 'Đá', iconColor: '#888888' },
+            { id: 'wood', name: 'Gỗ sồi', iconColor: '#6b5130' },
+            { id: 'brick', name: 'Gạch đỏ', iconColor: '#9c4738' },
+            { id: 'leaves', name: 'Lá cây', iconColor: '#3a7d23' }
+        ];
+
+        /**
+         * KHỞI TẠO CẢNH THREE.JS, ÁNH SÁNG VÀ VẬT LIỆU
+         */
+        const canvas = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 22, 58);
+
+        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 100);
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // Ánh sáng môi trường & mặt trời
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbe6, 0.65);
+        dirLight.position.set(30, 50, 25);
+        scene.add(dirLight);
+
+        // Khởi tạo vật liệu cho từng loại khối
+        const texGrassTop = createBlockTexture('grass_top');
+        const texGrassSide = createBlockTexture('grass_side');
+        const texDirt = createBlockTexture('dirt');
+        const texStone = createBlockTexture('stone');
+        const texWoodSide = createBlockTexture('wood_side');
+        const texWoodTop = createBlockTexture('wood_top');
+        const texBrick = createBlockTexture('brick');
+        const texLeaves = createBlockTexture('leaves');
+
+        const MATERIALS = {
+            grass: [
+                new THREE.MeshLambertMaterial({ map: texGrassSide }),
+                new THREE.MeshLambertMaterial({ map: texGrassSide }),
+                new THREE.MeshLambertMaterial({ map: texGrassTop }),
+                new THREE.MeshLambertMaterial({ map: texDirt }),
+                new THREE.MeshLambertMaterial({ map: texGrassSide }),
+                new THREE.MeshLambertMaterial({ map: texGrassSide })
+            ],
+            dirt: new THREE.MeshLambertMaterial({ map: texDirt }),
+            stone: new THREE.MeshLambertMaterial({ map: texStone }),
+            wood: [
+                new THREE.MeshLambertMaterial({ map: texWoodSide }),
+                new THREE.MeshLambertMaterial({ map: texWoodSide }),
+                new THREE.MeshLambertMaterial({ map: texWoodTop }),
+                new THREE.MeshLambertMaterial({ map: texWoodTop }),
+                new THREE.MeshLambertMaterial({ map: texWoodSide }),
+                new THREE.MeshLambertMaterial({ map: texWoodSide })
+            ],
+            brick: new THREE.MeshLambertMaterial({ map: texBrick }),
+            leaves: new THREE.MeshLambertMaterial({ map: texLeaves })
+        };
+
+        const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+        // Khung wireframe hiển thị khối đang nhắm tới
+        const highlightGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
+        const highlightMat = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
+        const highlightMesh = new THREE.LineSegments(highlightGeo, highlightMat);
+        highlightMesh.visible = false;
+        scene.add(highlightMesh);
+
+        /**
+         * QUẢN LÝ DỮ LIỆU THẾ GIỚI VOXEL
+         */
+        const WORLD_RADIUS = 18; // Kích thước thế giới 36x36 khối
+        const blocksMap = new Map(); // Lưu "x,y,z" -> { mesh, type }
+        const blockMeshes = [];      // Mảng phục vụ Raycaster
+
+        function getBlockKey(x, y, z) {
+            return `${Math.round(x)},${Math.round(y)},${Math.round(z)}`;
+        }
+
+        function hasBlock(x, y, z) {
+            return blocksMap.has(getBlockKey(x, y, z));
+        }
+
+        function addBlock(x, y, z, type) {
+            x = Math.round(x);
+            y = Math.round(y);
+            z = Math.round(z);
+            const key = getBlockKey(x, y, z);
+
+            if (blocksMap.has(key)) return false;
+
+            const mesh = new THREE.Mesh(boxGeometry, MATERIALS[type]);
+            mesh.position.set(x, y, z);
+            mesh.userData = { x, y, z, type };
+            scene.add(mesh);
+
+            blocksMap.set(key, { mesh, type });
+            blockMeshes.push(mesh);
+            updateBlockCountUI();
+            return true;
+        }
+
+        function removeBlock(x, y, z) {
+            x = Math.round(x);
+            y = Math.round(y);
+            z = Math.round(z);
+            const key = getBlockKey(x, y, z);
+
+            const entry = blocksMap.get(key);
+            if (!entry) return null;
+
+            scene.remove(entry.mesh);
+            const idx = blockMeshes.indexOf(entry.mesh);
+            if (idx > -1) blockMeshes.splice(idx, 1);
+            blocksMap.delete(key);
+            updateBlockCountUI();
+            return entry.type;
+        }
+
+        function clearWorld() {
+            for (const entry of blocksMap.values()) {
+                scene.remove(entry.mesh);
+            }
+            blocksMap.clear();
+            blockMeshes.length = 0;
+            updateBlockCountUI();
+        }
+
+        function updateBlockCountUI() {
+            document.getElementById('block-count').textContent = blocksMap.size;
+        }
+
+        /**
+         * TẠO ĐỊA HÌNH ĐỒI NÚI NGẪU NHIÊN VÀ CÂY CỐI
+         */
+        function generateWorld() {
+            clearWorld();
+            const seedX = Math.random() * 100;
+            const seedZ = Math.random() * 100;
+
+            // Hàm tính độ cao địa hình mượt mà bằng sóng sin/cos kết hợp
+            const getTerrainHeight = (x, z) => {
+                const nx = (x + seedX) * 0.12;
+                const nz = (z + seedZ) * 0.12;
+                const h1 = Math.sin(nx) * Math.cos(nz) * 3.2;
+                const h2 = Math.sin(nx * 2.1 + nz * 1.7) * 1.3;
+                return Math.floor(h1 + h2) + 3;
+            };
+
+            const treeLocations = [];
+
+            for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x++) {
+                for (let z = -WORLD_RADIUS; z <= WORLD_RADIUS; z++) {
+                    const topY = getTerrainHeight(x, z);
+
+                    // Tạo các lớp đất đá từ đáy (y = -2) lên bề mặt
+                    for (let y = -2; y <= topY; y++) {
+                        let type = 'stone';
+                        if (y === topY) type = 'grass';
+                        else if (y >= topY - 2) type = 'dirt';
+                        addBlock(x, y, z, type);
+                    }
+
+                    // Đánh dấu vị trí mọc cây ngẫu nhiên (tránh khu vực trung tâm xuất phát)
+                    if (Math.abs(x) > 3 || Math.abs(z) > 3) {
+                        if (Math.abs(x) < WORLD_RADIUS - 2 && Math.abs(z) < WORLD_RADIUS - 2) {
+                            if (Math.random() < 0.022) {
+                                treeLocations.push({ x, y: topY + 1, z });
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Dựng cây sồi tại các điểm đã chọn
+            treeLocations.forEach(({ x, y, z }) => {
+                const trunkHeight = 4 + Math.floor(Math.random() * 2);
+                // Thân cây
+                for (let i = 0; i < trunkHeight; i++) {
+                    addBlock(x, y + i, z, 'wood');
+                }
+                // Tán lá
+                const leafStart = y + trunkHeight - 2;
+                const leafEnd = y + trunkHeight + 1;
+                for (let ly = leafStart; ly <= leafEnd; ly++) {
+                    const radius = ly === leafEnd ? 1 : 2;
+                    for (let lx = -radius; lx <= radius; lx++) {
+                        for (let lz = -radius; lz <= radius; lz++) {
+                            if (Math.abs(lx) === radius && Math.abs(lz) === radius && Math.random() < 0.4) continue;
+                            addBlock(x + lx, ly, z + lz, 'leaves');
+                        }
+                    }
+                }
+            });
+
+            respawnPlayer();
+        }
+
+        /**
+         * ĐIỀU KHIỂN NHÂN VẬT GÓC NHÌN THỨ NHẤT & VẬT LÝ VA CHẠM
+         */
+        const player = {
+            position: new THREE.Vector3(0, 12, 0),
+            velocity: new THREE.Vector3(0, 0, 0),
+            yaw: 0,
+            pitch: 0,
+            height: 1.72,
+            eyeOffset: 1.55,
+            radius: 0.3,
+            speed: 5.8,
+            jumpForce: 8.6,
+            gravity: 23.0,
+            onGround: false
+        };
+
+        function respawnPlayer() {
+            // Tìm độ cao mặt đất tại (0, 0)
+            let spawnY = 12;
+            for (let y = 15; y >= -2; y--) {
+                if (hasBlock(0, y, 0)) {
+                    spawnY = y + 1.5;
+                    break;
+                }
+            }
+            player.position.set(0, spawnY, 0);
+            player.velocity.set(0, 0, 0);
+            player.yaw = 0;
+            player.pitch = -0.15;
+        }
+
+        // Kiểm tra va chạm hộp (AABB) của người chơi với các khối trong thế giới
+        function checkCollision(pos) {
+            const minX = Math.floor(pos.x - player.radius + 0.5);
+            const maxX = Math.floor(pos.x + player.radius + 0.5);
+            const minY = Math.floor(pos.y + 0.5);
+            const maxY = Math.floor(pos.y + player.height + 0.5);
+            const minZ = Math.floor(pos.z - player.radius + 0.5);
+            const maxZ = Math.floor(pos.z + player.radius + 0.5);
+
+            for (let x = minX; x <= maxX; x++) {
+                for (let y = minY; y <= maxY; y++) {
+                    for (let z = minZ; z <= maxZ; z++) {
+                        if (hasBlock(x, y, z)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Trạng thái phím bấm
+        const keys = {
+            KeyW: false, KeyS: false, KeyA: false, KeyD: false,
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            Space: false
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code in keys) {
+                keys[e.code] = true;
+            }
+            // Chọn khối bằng phím số 1 - 6
+            if (e.key >= '1' && e.key <= '6') {
+                selectHotbarSlot(parseInt(e.key) - 1);
+            }
+            // Đặt khối bằng phím E hoặc F
+            if (e.code === 'KeyE' || e.code === 'KeyF') {
+                if (isGameActive) interactBlock('place');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code in keys) {
+                keys[e.code] = false;
+            }
+        });
+
+        // Cuộn chuột để đổi ô vật phẩm
+        window.addEventListener('wheel', (e) => {
+            if (!isGameActive) return;
+            if (e.deltaY > 0) {
+                selectHotbarSlot((selectedSlot + 1) % BLOCK_TYPES.length);
+            } else if (e.deltaY < 0) {
+                selectHotbarSlot((selectedSlot - 1 + BLOCK_TYPES.length) % BLOCK_TYPES.length);
+            }
+        });
+
+        /**
+         * QUẢN LÝ POINTER LOCK & XOAY CAMERA BẰNG CHUỘT
+         */
+        let isGameActive = false;
+        const overlayMenu = document.getElementById('overlay-menu');
+        const startBtn = document.getElementById('start-btn');
+
+        function lockPointer() {
+            soundFX.init();
+            if (canvas.requestPointerLock) {
+                canvas.requestPointerLock();
+            } else {
+                // Dự phòng cho trình duyệt di động không hỗ trợ PointerLock
+                isGameActive = true;
+                overlayMenu.style.display = 'none';
+            }
+        }
+
+        startBtn.addEventListener('click', lockPointer);
+        document.getElementById('menu-open-btn').addEventListener('click', () => {
+            if (document.pointerLockElement) document.exitPointerLock();
+            isGameActive = false;
+            overlayMenu.style.display = 'flex';
+            startBtn.textContent = 'TIẾP TỤC CHƠI';
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            if (document.pointerLockElement === canvas) {
+                isGameActive = true;
+                overlayMenu.style.display = 'none';
+            } else {
+                isGameActive = false;
+                overlayMenu.style.display = 'flex';
+                startBtn.textContent = 'TIẾP TỤC CHƠI';
+            }
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isGameActive) return;
+            const sensitivity = 0.0022;
+            player.yaw -= e.movementX * sensitivity;
+            player.pitch -= e.movementY * sensitivity;
+            // Giới hạn góc ngẩng/cúi đầu tránh lật camera
+            const maxPitch = Math.PI / 2 - 0.02;
+            player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
+        });
+
+        // Hỗ trợ vuốt cảm ứng để xoay camera trên điện thoại
+        let lastTouchX = 0, lastTouchY = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                lastTouchX = e.touches[0].clientX;
+                lastTouchY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isGameActive || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - lastTouchX;
+            const dy = e.touches[0].clientY - lastTouchY;
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+
+            player.yaw -= dx * 0.005;
+            player.pitch -= dy * 0.005;
+            const maxPitch = Math.PI / 2 - 0.02;
+            player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
+        }, { passive: true });
+
+        /**
+         * TƯƠNG TÁC KHỐI (RAYCASTING ĐẬP / ĐẶT KHỐI)
+         */
+        const raycaster = new THREE.Raycaster();
+        raycaster.far = 6.5; // Tầm với tối đa 6.5 khối
+        const screenCenter = new THREE.Vector2(0, 0);
+        let targetHit = null;
+
+        function updateTargetBlock() {
+            raycaster.setFromCamera(screenCenter, camera);
+            const intersects = raycaster.intersectObjects(blockMeshes, false);
+
+            if (intersects.length > 0) {
+                targetHit = intersects[0];
+                const { x, y, z } = targetHit.object.userData;
+                highlightMesh.position.set(x, y, z);
+                highlightMesh.visible = true;
+            } else {
+                targetHit = null;
+                highlightMesh.visible = false;
+            }
+        }
+
+        function interactBlock(action) {
+            if (!targetHit) return;
+            const { x, y, z, type } = targetHit.object.userData;
+
+            if (action === 'break') {
+                const removedType = removeBlock(x, y, z);
+                if (removedType) {
+                    soundFX.playBlockSound('break', removedType);
+                }
+            } else if (action === 'place') {
+                const normal = targetHit.face.normal;
+                const nx = x + Math.round(normal.x);
+                const ny = y + Math.round(normal.y);
+                const nz = z + Math.round(normal.z);
+
+                const chosenBlock = BLOCK_TYPES[selectedSlot].id;
+
+                // Thêm tạm khối để kiểm tra xem có đè lên vị trí đứng của người chơi không
+                if (addBlock(nx, ny, nz, chosenBlock)) {
+                    if (checkCollision(player.position)) {
+                        // Hoàn tác nếu khối đè vào người chơi
+                        removeBlock(nx, ny, nz);
+                    } else {
+                        soundFX.playBlockSound('place', chosenBlock);
+                    }
+                }
+            }
+        }
+
+        // Nhấp chuột trái (đập) / chuột phải (đặt)
+        window.addEventListener('mousedown', (e) => {
+            if (!isGameActive) return;
+            if (e.button === 0) {
+                interactBlock('break');
+            } else if (e.button === 2) {
+                interactBlock('place');
+            }
+        });
+
+        // Ngăn menu chuột phải mặc định của trình duyệt
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        /**
+         * THANH CÔNG CỤ HOTBAR & CÁC NÚT GIAO DIỆN
+         */
+        let selectedSlot = 0;
+        const hotbarEl = document.getElementById('hotbar');
+        const selectedNameEl = document.getElementById('selected-block-name');
+
+        function initHotbar() {
+            hotbarEl.innerHTML = '';
+            BLOCK_TYPES.forEach((block, index) => {
+                const slot = document.createElement('div');
+                slot.className = 'slot' + (index === selectedSlot ? ' active' : '');
+                slot.innerHTML = `
+                    <span class="slot-key">${index + 1}</span>
+                    <div class="slot-icon" style="background-color: ${block.iconColor};"></div>
+                `;
+                slot.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectHotbarSlot(index);
+                });
+                hotbarEl.appendChild(slot);
+            });
+            selectedNameEl.textContent = BLOCK_TYPES[selectedSlot].name;
+        }
+
+        function selectHotbarSlot(index) {
+            selectedSlot = index;
+            const slots = document.querySelectorAll('.slot');
+            slots.forEach((s, i) => {
+                s.classList.toggle('active', i === selectedSlot);
+            });
+            selectedNameEl.textContent = BLOCK_TYPES[selectedSlot].name;
+        }
+
+        // Nút bật/tắt âm thanh
+        const soundBtn = document.getElementById('sound-toggle-btn');
+        soundBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            soundFX.enabled = !soundFX.enabled;
+            soundBtn.textContent = `Âm thanh: ${soundFX.enabled ? 'BẬT' : 'TẮT'}`;
+        });
+
+        // Nút tạo thế giới mới & về vị trí xuất phát
+        document.getElementById('regen-world-btn').addEventListener('click', () => {
+            generateWorld();
+            lockPointer();
+        });
+
+        document.getElementById('reset-pos-btn').addEventListener('click', () => {
+            respawnPlayer();
+            lockPointer();
+        });
+
+        // Gắn sự kiện cho các nút cảm ứng di động
+        const bindTouchKey = (btnId, keyCode) => {
+            const btn = document.getElementById(btnId);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+        };
+        bindTouchKey('btn-up', 'KeyW');
+        bindTouchKey('btn-down', 'KeyS');
+        bindTouchKey('btn-left', 'KeyA');
+        bindTouchKey('btn-right', 'KeyD');
+        bindTouchKey('btn-mob-jump', 'Space');
+
+        document.getElementById('btn-mob-break').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            interactBlock('break');
+        });
+        document.getElementById('btn-mob-place').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            interactBlock('place');
+        });
+
+        /**
+         * VÒNG LẶP CẬP NHẬT VẬT LÝ VÀ RENDER CHÍNH
+         */
+        let lastTime = performance.now();
+        let frameCount = 0;
+        let lastFpsUpdate = lastTime;
+
+        const fpsEl = document.getElementById('fps-val');
+        const posEl = document.getElementById('pos-val');
+
+        function updatePhysics(dt) {
+            // Tính hướng di chuyển dựa theo góc xoay ngang (yaw)
+            const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+            const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+            const moveDir = new THREE.Vector3(0, 0, 0);
+            if (keys.KeyW || keys.ArrowUp) moveDir.add(forward);
+            if (keys.KeyS || keys.ArrowDown) moveDir.sub(forward);
+            if (keys.KeyD || keys.ArrowRight) moveDir.add(right);
+            if (keys.KeyA || keys.ArrowLeft) moveDir.sub(right);
+
+            if (moveDir.lengthSq() > 0) {
+                moveDir.normalize();
+            }
+
+            player.velocity.x = moveDir.x * player.speed;
+            player.velocity.z = moveDir.z * player.speed;
+
+            // Nhảy
+            if (keys.Space && player.onGround) {
+                player.velocity.y = player.jumpForce;
+                player.onGround = false;
+                soundFX.playBlockSound('jump');
+            }
+
+            // Áp dụng trọng lực
+            player.velocity.y -= player.gravity * dt;
+
+            // Di chuyển và xử lý va chạm từng trục (X -> Z -> Y) để trượt mượt theo tường
+            // Trục X
+            player.position.x += player.velocity.x * dt;
+            if (checkCollision(player.position)) {
+                player.position.x -= player.velocity.x * dt;
+            }
+
+            // Trục Z
+            player.position.z += player.velocity.z * dt;
+            if (checkCollision(player.position)) {
+                player.position.z -= player.velocity.z * dt;
+            }
+
+            // Trục Y
+            player.position.y += player.velocity.y * dt;
+            if (checkCollision(player.position)) {
+                if (player.velocity.y < 0) {
+                    player.onGround = true;
+                }
+                player.position.y -= player.velocity.y * dt;
+                player.velocity.y = 0;
+            } else {
+                player.onGround = false;
+            }
+
+            // Nếu người chơi rơi khỏi bản đồ thì hồi sinh về điểm xuất phát
+            if (player.position.y < -15) {
+                respawnPlayer();
+            }
+
+            // Cập nhật vị trí và góc quay Camera
+            camera.position.set(
+                player.position.x,
+                player.position.y + player.eyeOffset,
+                player.position.z
+            );
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = player.yaw;
+            camera.rotation.x = player.pitch;
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            // Cập nhật bộ đếm FPS mỗi 0.5 giây
+            frameCount++;
+            if (now - lastFpsUpdate >= 500) {
+                const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+                fpsEl.textContent = fps;
+                frameCount = 0;
+                lastFpsUpdate = now;
+            }
+
+            if (isGameActive) {
+                updatePhysics(dt);
+                updateTargetBlock();
+                posEl.textContent = `${player.position.x.toFixed(1)}, ${player.position.y.toFixed(1)}, ${player.position.z.toFixed(1)}`;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Xử lý thay đổi kích thước cửa sổ trình duyệt
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Khởi chạy game khi tải trang hoàn tất
+        window.onload = function () {
+            initHotbar();
+            generateWorld();
+            // Đặt góc nhìn ban đầu đẹp mắt trên màn hình chờ
+            camera.position.set(0, 10, 0);
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = player.yaw;
+            camera.rotation.x = player.pitch;
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
