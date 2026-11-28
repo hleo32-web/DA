@@ -2,1215 +2,743 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Minecraft 3D Mini - Three.js</title>
-    <!-- Tải thư viện Three.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Điều Khiển Đèn LED Firebase Realtime Database (PUT / GET)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=VT323&family=Inter:wght@400;600;700&display=swap');
-
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            margin: 0;
-            padding: 0;
-        }
-
-        body, html {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #87CEEB;
+        body {
             font-family: 'Inter', sans-serif;
         }
-
-        #game-canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
         }
 
-        /* Giao diện HUD trong game */
-        #hud {
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 10;
+        /* Hiệu ứng mô phỏng bóng đèn LED phát sáng khi ON (true) */
+        .led-halo {
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
         }
-
-        /* Tâm ngắm ở giữa màn hình */
-        #crosshair {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 20px;
-            height: 20px;
-            transform: translate(-50%, -50%);
-            mix-blend-mode: difference;
-        }
-        #crosshair::before, #crosshair::after {
-            content: '';
-            position: absolute;
-            background: rgba(255, 255, 255, 0.9);
-        }
-        #crosshair::before {
-            top: 9px;
-            left: 0;
-            width: 20px;
-            height: 2px;
-        }
-        #crosshair::after {
-            top: 0;
-            left: 9px;
-            width: 2px;
-            height: 20px;
-        }
-
-        /* Bảng thông tin FPS và tọa độ */
-        #debug-info {
-            position: absolute;
-            top: 12px;
-            left: 12px;
-            background: rgba(0, 0, 0, 0.45);
-            color: #ffffff;
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-family: 'VT323', monospace;
-            font-size: 18px;
-            line-height: 1.3;
-            backdrop-filter: blur(4px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-        }
-
-        /* Nút mở menu tạm dừng trên góc phải */
-        #top-actions {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            display: flex;
-            gap: 8px;
-            pointer-events: auto;
-        }
-
-        .hud-btn {
-            background: rgba(0, 0, 0, 0.5);
-            color: white;
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            padding: 6px 12px;
-            border-radius: 6px;
-            font-family: 'VT323', monospace;
-            font-size: 18px;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-        .hud-btn:hover {
-            background: rgba(0, 0, 0, 0.75);
-            border-color: #fff;
-        }
-
-        /* Thanh công cụ Hotbar phía dưới */
-        #hotbar-container {
-            position: absolute;
-            bottom: 18px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            pointer-events: auto;
-        }
-
-        #selected-block-name {
-            color: #fff;
-            font-family: 'VT323', monospace;
-            font-size: 22px;
-            text-shadow: 2px 2px 0px #000;
-            background: rgba(0, 0, 0, 0.35);
-            padding: 2px 10px;
-            border-radius: 4px;
-        }
-
-        #hotbar {
-            display: flex;
-            background: rgba(30, 30, 30, 0.8);
-            padding: 5px;
-            border-radius: 8px;
-            border: 3px solid #555;
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-            gap: 5px;
-        }
-
-        .slot {
-            width: 52px;
-            height: 52px;
-            background: rgba(139, 139, 139, 0.4);
-            border: 3px solid #373737;
-            border-radius: 4px;
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: transform 0.1s;
-        }
-
-        .slot.active {
-            border-color: #ffffff;
-            background: rgba(255, 255, 255, 0.25);
+        .led-halo.is-on {
+            background: radial-gradient(circle, rgba(250, 204, 21, 0.38) 0%, rgba(251, 146, 60, 0.14) 48%, rgba(250, 204, 21, 0) 72%);
             transform: scale(1.08);
-            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
-            z-index: 2;
+        }
+        .led-halo.is-off {
+            background: radial-gradient(circle, rgba(148, 163, 184, 0.08) 0%, rgba(148, 163, 184, 0) 70%);
+            transform: scale(0.96);
         }
 
-        .slot-key {
-            position: absolute;
-            top: 2px;
-            left: 4px;
-            color: #fff;
-            font-family: 'VT323', monospace;
-            font-size: 16px;
-            text-shadow: 1px 1px 0 #000;
+        .led-bulb-glass {
+            transition: all 0.35s ease;
+        }
+        .led-bulb-glass.is-on {
+            background: radial-gradient(circle at 35% 30%, #ffffff 0%, #fef08a 26%, #facc15 62%, #ea580c 100%);
+            box-shadow:
+                0 0 28px rgba(250, 204, 21, 0.9),
+                0 0 65px rgba(245, 158, 11, 0.55),
+                inset 0 -8px 18px rgba(194, 65, 12, 0.45);
+        }
+        .led-bulb-glass.is-off {
+            background: radial-gradient(circle at 35% 30%, #64748b 0%, #334155 55%, #1e293b 100%);
+            box-shadow:
+                inset 0 6px 14px rgba(255, 255, 255, 0.08),
+                inset 0 -10px 18px rgba(0, 0, 0, 0.55);
         }
 
-        .slot-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 3px;
-            box-shadow: inset -3px -3px 0px rgba(0,0,0,0.25), inset 3px 3px 0px rgba(255,255,255,0.25);
+        @keyframes pulseRing {
+            0% { transform: scale(0.92); opacity: 0.7; }
+            70% { transform: scale(1.22); opacity: 0; }
+            100% { transform: scale(1.22); opacity: 0; }
         }
-
-        /* Màn hình bắt đầu / Tạm dừng */
-        #overlay-menu {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.78);
-            backdrop-filter: blur(6px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 50;
-            padding: 16px;
+        .pulse-ring-on {
+            animation: pulseRing 2s infinite;
         }
-
-        .menu-card {
-            background: #2b2b2b;
-            border: 4px solid #1a1a1a;
-            box-shadow: inset 0 0 0 3px #4a4a4a, 0 20px 40px rgba(0, 0, 0, 0.6);
-            border-radius: 10px;
-            max-width: 540px;
-            width: 100%;
-            padding: 28px;
-            color: #f1f5f9;
-            text-align: center;
-        }
-
-        .game-title {
-            font-family: 'VT323', monospace;
-            font-size: 48px;
-            color: #55ff55;
-            text-shadow: 3px 3px 0px #1e4d1e;
-            letter-spacing: 2px;
-            margin-bottom: 6px;
-        }
-
-        .subtitle {
-            color: #cbd5e1;
-            font-size: 14px;
-            margin-bottom: 20px;
-        }
-
-        .controls-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 10px;
-            text-align: left;
-            background: rgba(0, 0, 0, 0.35);
-            padding: 16px;
-            border-radius: 8px;
-            margin-bottom: 22px;
-            border: 2px solid #3f3f3f;
-        }
-
-        .control-item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            color: #e2e8f0;
-        }
-
-        .key-badge {
-            background: #475569;
-            border-bottom: 3px solid #1e293b;
-            color: #fff;
-            font-family: 'VT323', monospace;
-            font-size: 16px;
-            padding: 2px 7px;
-            border-radius: 4px;
-            min-width: 28px;
-            text-align: center;
-            display: inline-block;
-        }
-
-        .play-btn {
-            width: 100%;
-            padding: 14px 24px;
-            font-family: 'VT323', monospace;
-            font-size: 28px;
-            color: #ffffff;
-            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
-            border: 3px solid #14532d;
-            border-bottom-width: 6px;
-            border-radius: 8px;
-            cursor: pointer;
-            text-shadow: 2px 2px 0 #14532d;
-            transition: transform 0.1s, filter 0.1s;
-        }
-
-        .play-btn:hover {
-            filter: brightness(1.08);
-        }
-
-        .play-btn:active {
-            transform: translateY(3px);
-            border-bottom-width: 3px;
-        }
-
-        .secondary-actions {
-            display: flex;
-            gap: 10px;
-            margin-top: 12px;
-        }
-
-        .sec-btn {
-            flex: 1;
-            padding: 10px;
-            font-family: 'VT323', monospace;
-            font-size: 20px;
-            color: #e2e8f0;
-            background: #475569;
-            border: 2px solid #1e293b;
-            border-bottom-width: 4px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        .sec-btn:hover {
-            background: #64748b;
-        }
-
-        /* Điều khiển cảm ứng cho thiết bị di động */
-        #mobile-controls {
-            display: none;
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 20;
-        }
-
-        @media (max-width: 768px), (pointer: coarse) {
-            #mobile-controls {
-                display: block;
-            }
-            .controls-grid {
-                grid-template-columns: 1fr;
-            }
-            .slot {
-                width: 44px;
-                height: 44px;
-            }
-        }
-
-        .dpad {
-            position: absolute;
-            bottom: 95px;
-            left: 18px;
-            width: 130px;
-            height: 130px;
-            pointer-events: auto;
-        }
-
-        .dpad-btn {
-            position: absolute;
-            width: 42px;
-            height: 42px;
-            background: rgba(255, 255, 255, 0.25);
-            border: 2px solid rgba(255, 255, 255, 0.5);
-            border-radius: 8px;
-            color: white;
-            font-weight: bold;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            backdrop-filter: blur(2px);
-        }
-        .dpad-btn:active { background: rgba(255, 255, 255, 0.5); }
-        #btn-up { top: 0; left: 44px; }
-        #btn-down { bottom: 0; left: 44px; }
-        #btn-left { top: 44px; left: 0; }
-        #btn-right { top: 44px; right: 0; }
-
-        .action-pad {
-            position: absolute;
-            bottom: 95px;
-            right: 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            pointer-events: auto;
-        }
-
-        .mob-act-btn {
-            padding: 12px 16px;
-            background: rgba(0, 0, 0, 0.5);
-            border: 2px solid rgba(255, 255, 255, 0.5);
-            border-radius: 8px;
-            color: white;
-            font-family: 'VT323', monospace;
-            font-size: 18px;
-        }
-        .mob-act-btn:active { background: rgba(255, 255, 255, 0.3); }
     </style>
 </head>
-<body>
-
-    <!-- Canvas hiển thị thế giới 3D -->
-    <canvas id="game-canvas"></canvas>
-
-    <!-- Giao diện HUD trong game -->
-    <div id="hud">
-        <div id="crosshair"></div>
-
-        <div id="debug-info">
-            <div>FPS: <span id="fps-val">60</span></div>
-            <div>Tọa độ: <span id="pos-val">0, 0, 0</span></div>
-            <div>Khối: <span id="block-count">0</span></div>
-        </div>
-
-        <div id="top-actions">
-            <button class="hud-btn" id="sound-toggle-btn">Âm thanh: BẬT</button>
-            <button class="hud-btn" id="menu-open-btn">Menu (ESC)</button>
-        </div>
-
-        <!-- Thanh công cụ chọn khối -->
-        <div id="hotbar-container">
-            <div id="selected-block-name">Cỏ</div>
-            <div id="hotbar">
-                <!-- Các ô vật phẩm được tạo tự động bằng JS -->
-            </div>
-        </div>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-amber-400/30 selection:text-amber-200">
+    <!-- Nền trang trí nhẹ -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden">
+        <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[640px] h-[340px] rounded-full bg-sky-500/10 blur-3xl"></div>
+        <div class="absolute bottom-0 right-0 w-[420px] h-[320px] rounded-full bg-amber-500/5 blur-3xl"></div>
     </div>
 
-    <!-- Điều khiển cảm ứng cho điện thoại/máy tính bảng -->
-    <div id="mobile-controls">
-        <div class="dpad">
-            <button class="dpad-btn" id="btn-up">▲</button>
-            <button class="dpad-btn" id="btn-left">◀</button>
-            <button class="dpad-btn" id="btn-right">▶</button>
-            <button class="dpad-btn" id="btn-down">▼</button>
-        </div>
-        <div class="action-pad">
-            <button class="mob-act-btn" id="btn-mob-jump">NHẢY</button>
-            <button class="mob-act-btn" id="btn-mob-break">ĐẬP KHỐI</button>
-            <button class="mob-act-btn" id="btn-mob-place">ĐẶT KHỐI</button>
-        </div>
-    </div>
-
-    <!-- Màn hình bắt đầu & Hướng dẫn -->
-    <div id="overlay-menu">
-        <div class="menu-card">
-            <h1 class="game-title">MINECRAFT 3D MINI</h1>
-            <p class="subtitle">Khám phá, khai thác và xây dựng thế giới khối vuông của riêng bạn</p>
-
-            <div class="controls-grid">
-                <div class="control-item"><span class="key-badge">W A S D</span> Di chuyển nhân vật</div>
-                <div class="control-item"><span class="key-badge">Chuột</span> Xoay góc nhìn</div>
-                <div class="control-item"><span class="key-badge">Space</span> Nhảy lên</div>
-                <div class="control-item"><span class="key-badge">Chuột Trái</span> Phá hủy khối</div>
-                <div class="control-item"><span class="key-badge">Chuột Phải / E</span> Đặt khối mới</div>
-                <div class="control-item"><span class="key-badge">1 - 6 / Cuộn</span> Chọn loại khối</div>
+    <div class="relative max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+        <!-- Phần đầu trang -->
+        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+            <div class="space-y-1">
+                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                    Firebase Realtime Database • REST API
+                </div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                    Bảng Điều Khiển Đèn LED IoT (<span class="mono text-amber-400">PUT / GET</span>)
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-400">
+                    Gửi trực tiếp giá trị boolean <code class="mono text-slate-200 bg-slate-800 px-1.5 py-0.5 rounded">true</code> / <code class="mono text-slate-200 bg-slate-800 px-1.5 py-0.5 rounded">false</code> lên Firebase bằng <code class="mono text-amber-300">fetch()</code>.
+                </p>
             </div>
 
-            <button class="play-btn" id="start-btn">BẮT ĐẦU CHƠI</button>
-
-            <div class="secondary-actions">
-                <button class="sec-btn" id="regen-world-btn">Tạo thế giới mới</button>
-                <button class="sec-btn" id="reset-pos-btn">Về vị trí xuất phát</button>
+            <!-- Trạng thái kết nối nhanh -->
+            <div class="flex items-center gap-3 bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 self-start sm:self-auto">
+                <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                <div class="text-xs">
+                    <div class="text-slate-400">Trạng thái phản hồi</div>
+                    <div id="conn-label" class="font-semibold text-slate-200 mono">Sẵn sàng</div>
+                </div>
             </div>
-        </div>
+        </header>
+
+        <!-- Cấu hình URL Endpoint Firebase -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="firebase-url-input" class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                    <span>🔗 Đường dẫn Endpoint Firebase (.json)</span>
+                </label>
+                <button
+                    type="button"
+                    id="reset-url-btn"
+                    class="text-xs font-medium text-sky-400 hover:text-sky-300 underline underline-offset-4 transition"
+                >
+                    Khôi phục URL mặc định
+                </button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <input
+                    type="url"
+                    id="firebase-url-input"
+                    value="https://stem-35210-default-rtdb.asia-southeast1.firebasedatabase.app/led.json"
+                    spellcheck="false"
+                    class="flex-1 mono text-xs sm:text-sm bg-slate-950 text-amber-200 border border-slate-700 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/20 rounded-xl px-3.5 py-2.5 outline-none transition"
+                    placeholder="https://.../led.json"
+                />
+                <button
+                    type="button"
+                    id="copy-url-btn"
+                    class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-[0.99]"
+                >
+                    Sao chép URL
+                </button>
+            </div>
+        </section>
+
+        <!-- Khu vực chính: Mô phỏng đèn LED + Nút điều khiển BẬT / TẮT / ĐỒNG BỘ -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Cột trái: Mô phỏng bóng đèn LED -->
+            <div class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-2xl p-6 flex flex-col items-center justify-between shadow-xl min-h-[340px]">
+                <div class="w-full flex items-center justify-between text-xs text-slate-400">
+                    <span class="font-semibold uppercase tracking-wider">Mô Phỏng Đèn LED</span>
+                    <span id="payload-badge" class="mono px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+                        Giá trị: --
+                    </span>
+                </div>
+
+                <!-- Khối bóng đèn + quầng sáng -->
+                <div class="relative flex items-center justify-center my-5">
+                    <div id="led-halo" class="led-halo is-off w-48 h-48 rounded-full flex items-center justify-center relative">
+                        <div id="led-pulse" class="hidden absolute w-24 h-24 rounded-full border-2 border-amber-300 pulse-ring-on"></div>
+
+                        <!-- Bóng đèn LED -->
+                        <div class="flex flex-col items-center">
+                            <div id="led-bulb" class="led-bulb-glass is-off w-24 h-24 rounded-full border border-white/20 flex items-center justify-center relative">
+                                <!-- Sợi tóc / lõi LED bên trong -->
+                                <div id="led-core" class="w-6 h-8 rounded-full border-2 border-slate-400/50 transition-all duration-300"></div>
+                            </div>
+                            <!-- Đui đèn kim loại -->
+                            <div class="w-12 h-3 bg-slate-600 rounded-t-sm -mt-1 border-x border-slate-500/40"></div>
+                            <div class="w-10 h-2.5 bg-slate-700 rounded-b-md border-x border-b border-slate-600/40"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nhãn trạng thái lớn -->
+                <div class="text-center space-y-1">
+                    <div id="led-state-text" class="text-2xl font-extrabold tracking-wide text-slate-400">
+                        CHƯA ĐỒNG BỘ
+                    </div>
+                    <p id="led-state-desc" class="text-xs text-slate-400">
+                        Nhấn nút BẬT, TẮT hoặc ĐỒNG BỘ (GET) để kiểm tra.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Cột phải: Các nút gửi PUT / GET & Thông báo phản hồi -->
+            <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-xl">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base sm:text-lg font-bold text-white">Bảng Điều Khiển Lệnh</h2>
+                        <span class="text-xs text-slate-400 mono">fetch(url, { method: 'PUT' })</span>
+                    </div>
+
+                    <!-- Hai nút lớn: BẬT (true) và TẮT (false) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <button
+                            type="button"
+                            id="btn-led-on"
+                            class="group relative overflow-hidden rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-bold shadow-lg shadow-emerald-950/60 border border-emerald-300/30 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none text-left"
+                        >
+                            <div class="flex items-center justify-between">
+                                <span class="text-lg sm:text-xl font-extrabold">💡 BẬT LED (ON)</span>
+                                <span class="mono text-xs px-2 py-0.5 rounded bg-black/25 text-emerald-100">PUT true</span>
+                            </div>
+                            <p class="text-xs text-emerald-100/90 mt-1.5">
+                                Gửi <code class="mono font-semibold">JSON.stringify(true)</code> lên Firebase.
+                            </p>
+                        </button>
+
+                        <button
+                            type="button"
+                            id="btn-led-off"
+                            class="group relative overflow-hidden rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white font-bold shadow-lg shadow-rose-950/60 border border-rose-300/30 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none text-left"
+                        >
+                            <div class="flex items-center justify-between">
+                                <span class="text-lg sm:text-xl font-extrabold">🔌 TẮT LED (OFF)</span>
+                                <span class="mono text-xs px-2 py-0.5 rounded bg-black/25 text-rose-100">PUT false</span>
+                            </div>
+                            <p class="text-xs text-rose-100/90 mt-1.5">
+                                Gửi <code class="mono font-semibold">JSON.stringify(false)</code> lên Firebase.
+                            </p>
+                        </button>
+                    </div>
+
+                    <!-- Nút Đồng bộ / Kiểm tra GET + Tùy chọn tự động cập nhật -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                        <button
+                            type="button"
+                            id="btn-led-get"
+                            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 transition active:scale-[0.99] disabled:opacity-50"
+                        >
+                            <span>🔄 Đồng Bộ / Kiểm Tra (GET)</span>
+                        </button>
+
+                        <label class="inline-flex items-center gap-2.5 text-xs sm:text-sm text-slate-300 cursor-pointer select-none bg-slate-950/60 border border-slate-800 px-3.5 py-2 rounded-xl">
+                            <input
+                                type="checkbox"
+                                id="auto-poll-toggle"
+                                class="w-4 h-4 accent-sky-400 rounded cursor-pointer"
+                            />
+                            <span>Tự động đọc mỗi 3 giây</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Khung thông báo phản hồi chi tiết từ Firebase -->
+                <div id="response-box" class="rounded-xl border border-slate-800 bg-slate-950/85 p-4 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span id="response-title" class="font-bold text-slate-300">Phản hồi từ máy chủ</span>
+                        <span id="response-meta" class="mono text-slate-400">Chưa có yêu cầu</span>
+                    </div>
+                    <p id="response-detail" class="mono text-xs sm:text-sm text-slate-400 break-all">
+                        Nhấn nút BẬT hoặc TẮT để gửi yêu cầu PUT đầu tiên.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bảng Nhật ký hoạt động (Activity Log) -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">📋 Nhật Ký Hoạt Động</h2>
+                    <p class="text-xs text-slate-400">Ghi nhận chi tiết từng lần gửi <code class="mono">PUT</code> và đọc <code class="mono">GET</code>.</p>
+                </div>
+                <button
+                    type="button"
+                    id="clear-log-btn"
+                    class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 transition"
+                >
+                    Xóa nhật ký
+                </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-slate-400 bg-slate-900/90">
+                            <th class="py-2.5 px-3.5 font-semibold">Thời gian</th>
+                            <th class="py-2.5 px-3.5 font-semibold">Phương thức</th>
+                            <th class="py-2.5 px-3.5 font-semibold">Giá trị (Payload)</th>
+                            <th class="py-2.5 px-3.5 font-semibold">HTTP Status</th>
+                            <th class="py-2.5 px-3.5 font-semibold">Tốc độ</th>
+                            <th class="py-2.5 px-3.5 font-semibold">Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activity-log-body" class="divide-y divide-slate-800/70 mono text-xs">
+                        <tr id="empty-log-row">
+                            <td colspan="6" class="py-6 px-4 text-center text-slate-500 font-sans">
+                                Chưa có hoạt động nào được ghi nhận.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
 
     <script>
-        /**
-         * HỆ THỐNG ÂM THANH TỔNG HỢP (WEB AUDIO API)
-         * Tạo hiệu ứng âm thanh đặt khối, phá khối và bước chân không cần file âm thanh ngoài
-         */
-        class SoundEffects {
-            constructor() {
-                this.ctx = null;
-                this.enabled = true;
-            }
+        // URL mặc định của Firebase Realtime Database
+        const DEFAULT_FIREBASE_URL = 'https://stem-35210-default-rtdb.asia-southeast1.firebasedatabase.app/led.json';
 
-            init() {
-                if (!this.ctx) {
-                    const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
-                }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
-                }
-            }
+        // Tham chiếu các phần tử giao diện
+        const urlInput = document.getElementById('firebase-url-input');
+        const resetUrlBtn = document.getElementById('reset-url-btn');
+        const copyUrlBtn = document.getElementById('copy-url-btn');
 
-            playBlockSound(type = 'place', blockId = 'grass') {
-                if (!this.enabled) return;
-                this.init();
+        const btnOn = document.getElementById('btn-led-on');
+        const btnOff = document.getElementById('btn-led-off');
+        const btnGet = document.getElementById('btn-led-get');
+        const autoPollToggle = document.getElementById('auto-poll-toggle');
+        const clearLogBtn = document.getElementById('clear-log-btn');
 
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
+        const ledHalo = document.getElementById('led-halo');
+        const ledBulb = document.getElementById('led-bulb');
+        const ledCore = document.getElementById('led-core');
+        const ledPulse = document.getElementById('led-pulse');
+        const ledStateText = document.getElementById('led-state-text');
+        const ledStateDesc = document.getElementById('led-state-desc');
+        const payloadBadge = document.getElementById('payload-badge');
 
-                // Điều chỉnh tần số theo loại vật liệu
-                let baseFreq = 180;
-                if (blockId === 'stone' || blockId === 'brick') baseFreq = 320;
-                else if (blockId === 'wood') baseFreq = 240;
-                else if (blockId === 'leaves') baseFreq = 450;
+        const connDot = document.getElementById('conn-dot');
+        const connLabel = document.getElementById('conn-label');
 
-                if (type === 'break') {
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(baseFreq, now);
-                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
-                    gain.gain.setValueAtTime(0.22, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-                } else if (type === 'place') {
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(baseFreq * 0.8, now);
-                    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.4, now + 0.08);
-                    gain.gain.setValueAtTime(0.2, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-                } else if (type === 'jump') {
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(150, now);
-                    osc.frequency.exponentialRampToValueAtTime(280, now + 0.1);
-                    gain.gain.setValueAtTime(0.08, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-                }
+        const responseBox = document.getElementById('response-box');
+        const responseTitle = document.getElementById('response-title');
+        const responseMeta = document.getElementById('response-meta');
+        const responseDetail = document.getElementById('response-detail');
 
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
+        const logBody = document.getElementById('activity-log-body');
 
-                osc.start(now);
-                osc.stop(now + 0.14);
-            }
-        }
-
-        const soundFX = new SoundEffects();
+        let pollIntervalId = null;
 
         /**
-         * TẠO TEXTURE PIXEL ART BẰNG CANVAS
-         * Giúp các khối có vân bề mặt chân thực giống Minecraft mà không cần tải ảnh ngoài
+         * Lấy và kiểm tra tính hợp lệ của đường dẫn Firebase URL từ ô nhập.
          */
-        function createBlockTexture(type) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 16;
-            canvas.height = 16;
-            const ctx = canvas.getContext('2d');
-
-            const drawNoise = (baseColors, density = 1) => {
-                for (let x = 0; x < 16; x++) {
-                    for (let y = 0; y < 16; y++) {
-                        if (Math.random() <= density) {
-                            ctx.fillStyle = baseColors[Math.floor(Math.random() * baseColors.length)];
-                            ctx.fillRect(x, y, 1, 1);
-                        }
-                    }
-                }
-            };
-
-            switch (type) {
-                case 'grass_top':
-                    drawNoise(['#559e35', '#4c8e2f', '#63b040', '#448029']);
-                    break;
-                case 'grass_side':
-                    // Phần đất bên dưới
-                    drawNoise(['#866043', '#79553a', '#936a4b', '#6d4c33']);
-                    // Lớp cỏ phủ phía trên
-                    for (let x = 0; x < 16; x++) {
-                        const drop = 3 + Math.floor(Math.random() * 3);
-                        for (let y = 0; y < drop; y++) {
-                            ctx.fillStyle = y % 2 === 0 ? '#559e35' : '#4c8e2f';
-                            ctx.fillRect(x, y, 1, 1);
-                        }
-                    }
-                    break;
-                case 'dirt':
-                    drawNoise(['#866043', '#79553a', '#936a4b', '#6d4c33']);
-                    break;
-                case 'stone':
-                    drawNoise(['#888888', '#7c7c7c', '#959595', '#6e6e6e']);
-                    break;
-                case 'wood_side':
-                    for (let x = 0; x < 16; x++) {
-                        const col = x % 2 === 0 ? '#6b5130' : '#584225';
-                        ctx.fillStyle = col;
-                        ctx.fillRect(x, 0, 1, 16);
-                    }
-                    drawNoise(['#4a361d', '#7a5d38'], 0.25);
-                    break;
-                case 'wood_top':
-                    ctx.fillStyle = '#a88754';
-                    ctx.fillRect(0, 0, 16, 16);
-                    ctx.strokeStyle = '#6b5130';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(2.5, 2.5, 11, 11);
-                    ctx.strokeRect(5.5, 5.5, 5, 5);
-                    break;
-                case 'brick':
-                    ctx.fillStyle = '#b5b5b5'; // Vữa xi măng
-                    ctx.fillRect(0, 0, 16, 16);
-                    const brickColors = ['#9c4738', '#8c3d30', '#ad5242'];
-                    for (let row = 0; row < 4; row++) {
-                        const y = row * 4;
-                        const offset = (row % 2) * 4;
-                        for (let col = -1; col < 3; col++) {
-                            ctx.fillStyle = brickColors[(row + col + 4) % brickColors.length];
-                            ctx.fillRect(col * 8 + offset + 1, y + 1, 7, 3);
-                        }
-                    }
-                    break;
-                case 'leaves':
-                    drawNoise(['#3a7d23', '#2e661b', '#48962d', '#245214']);
-                    break;
+        function getEndpointUrl() {
+            const raw = urlInput.value.trim();
+            if (!raw) {
+                throw new Error('Đường dẫn Firebase URL đang để trống.');
             }
-
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.magFilter = THREE.NearestFilter;
-            texture.minFilter = THREE.NearestFilter;
-            return texture;
-        }
-
-        // Danh sách các loại khối trong thanh công cụ
-        const BLOCK_TYPES = [
-            { id: 'grass', name: 'Cỏ', iconColor: '#559e35' },
-            { id: 'dirt', name: 'Đất', iconColor: '#866043' },
-            { id: 'stone', name: 'Đá', iconColor: '#888888' },
-            { id: 'wood', name: 'Gỗ sồi', iconColor: '#6b5130' },
-            { id: 'brick', name: 'Gạch đỏ', iconColor: '#9c4738' },
-            { id: 'leaves', name: 'Lá cây', iconColor: '#3a7d23' }
-        ];
-
-        /**
-         * KHỞI TẠO CẢNH THREE.JS, ÁNH SÁNG VÀ VẬT LIỆU
-         */
-        const canvas = document.getElementById('game-canvas');
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87CEEB);
-        scene.fog = new THREE.Fog(0x87CEEB, 22, 58);
-
-        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 100);
-        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-        // Ánh sáng môi trường & mặt trời
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
-        scene.add(ambientLight);
-
-        const dirLight = new THREE.DirectionalLight(0xfffbe6, 0.65);
-        dirLight.position.set(30, 50, 25);
-        scene.add(dirLight);
-
-        // Khởi tạo vật liệu cho từng loại khối
-        const texGrassTop = createBlockTexture('grass_top');
-        const texGrassSide = createBlockTexture('grass_side');
-        const texDirt = createBlockTexture('dirt');
-        const texStone = createBlockTexture('stone');
-        const texWoodSide = createBlockTexture('wood_side');
-        const texWoodTop = createBlockTexture('wood_top');
-        const texBrick = createBlockTexture('brick');
-        const texLeaves = createBlockTexture('leaves');
-
-        const MATERIALS = {
-            grass: [
-                new THREE.MeshLambertMaterial({ map: texGrassSide }),
-                new THREE.MeshLambertMaterial({ map: texGrassSide }),
-                new THREE.MeshLambertMaterial({ map: texGrassTop }),
-                new THREE.MeshLambertMaterial({ map: texDirt }),
-                new THREE.MeshLambertMaterial({ map: texGrassSide }),
-                new THREE.MeshLambertMaterial({ map: texGrassSide })
-            ],
-            dirt: new THREE.MeshLambertMaterial({ map: texDirt }),
-            stone: new THREE.MeshLambertMaterial({ map: texStone }),
-            wood: [
-                new THREE.MeshLambertMaterial({ map: texWoodSide }),
-                new THREE.MeshLambertMaterial({ map: texWoodSide }),
-                new THREE.MeshLambertMaterial({ map: texWoodTop }),
-                new THREE.MeshLambertMaterial({ map: texWoodTop }),
-                new THREE.MeshLambertMaterial({ map: texWoodSide }),
-                new THREE.MeshLambertMaterial({ map: texWoodSide })
-            ],
-            brick: new THREE.MeshLambertMaterial({ map: texBrick }),
-            leaves: new THREE.MeshLambertMaterial({ map: texLeaves })
-        };
-
-        const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
-
-        // Khung wireframe hiển thị khối đang nhắm tới
-        const highlightGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
-        const highlightMat = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
-        const highlightMesh = new THREE.LineSegments(highlightGeo, highlightMat);
-        highlightMesh.visible = false;
-        scene.add(highlightMesh);
-
-        /**
-         * QUẢN LÝ DỮ LIỆU THẾ GIỚI VOXEL
-         */
-        const WORLD_RADIUS = 18; // Kích thước thế giới 36x36 khối
-        const blocksMap = new Map(); // Lưu "x,y,z" -> { mesh, type }
-        const blockMeshes = [];      // Mảng phục vụ Raycaster
-
-        function getBlockKey(x, y, z) {
-            return `${Math.round(x)},${Math.round(y)},${Math.round(z)}`;
-        }
-
-        function hasBlock(x, y, z) {
-            return blocksMap.has(getBlockKey(x, y, z));
-        }
-
-        function addBlock(x, y, z, type) {
-            x = Math.round(x);
-            y = Math.round(y);
-            z = Math.round(z);
-            const key = getBlockKey(x, y, z);
-
-            if (blocksMap.has(key)) return false;
-
-            const mesh = new THREE.Mesh(boxGeometry, MATERIALS[type]);
-            mesh.position.set(x, y, z);
-            mesh.userData = { x, y, z, type };
-            scene.add(mesh);
-
-            blocksMap.set(key, { mesh, type });
-            blockMeshes.push(mesh);
-            updateBlockCountUI();
-            return true;
-        }
-
-        function removeBlock(x, y, z) {
-            x = Math.round(x);
-            y = Math.round(y);
-            z = Math.round(z);
-            const key = getBlockKey(x, y, z);
-
-            const entry = blocksMap.get(key);
-            if (!entry) return null;
-
-            scene.remove(entry.mesh);
-            const idx = blockMeshes.indexOf(entry.mesh);
-            if (idx > -1) blockMeshes.splice(idx, 1);
-            blocksMap.delete(key);
-            updateBlockCountUI();
-            return entry.type;
-        }
-
-        function clearWorld() {
-            for (const entry of blocksMap.values()) {
-                scene.remove(entry.mesh);
+            let parsed;
+            try {
+                parsed = new URL(raw);
+            } catch {
+                throw new Error('Đường dẫn URL không hợp lệ. Vui lòng kiểm tra lại định dạng https://...');
             }
-            blocksMap.clear();
-            blockMeshes.length = 0;
-            updateBlockCountUI();
-        }
-
-        function updateBlockCountUI() {
-            document.getElementById('block-count').textContent = blocksMap.size;
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+                throw new Error('Chỉ hỗ trợ giao thức HTTP hoặc HTTPS.');
+            }
+            return parsed.toString();
         }
 
         /**
-         * TẠO ĐỊA HÌNH ĐỒI NÚI NGẪU NHIÊN VÀ CÂY CỐI
+         * Cập nhật trạng thái mô phỏng bóng đèn LED trên giao diện.
+         * @param {boolean|null|undefined} state - true (BẬT), false (TẮT), hoặc null/undefined (chưa có dữ liệu)
          */
-        function generateWorld() {
-            clearWorld();
-            const seedX = Math.random() * 100;
-            const seedZ = Math.random() * 100;
+        function renderLedState(state) {
+            if (state === true) {
+                ledHalo.classList.remove('is-off');
+                ledHalo.classList.add('is-on');
+                ledBulb.classList.remove('is-off');
+                ledBulb.classList.add('is-on');
+                ledPulse.classList.remove('hidden');
 
-            // Hàm tính độ cao địa hình mượt mà bằng sóng sin/cos kết hợp
-            const getTerrainHeight = (x, z) => {
-                const nx = (x + seedX) * 0.12;
-                const nz = (z + seedZ) * 0.12;
-                const h1 = Math.sin(nx) * Math.cos(nz) * 3.2;
-                const h2 = Math.sin(nx * 2.1 + nz * 1.7) * 1.3;
-                return Math.floor(h1 + h2) + 3;
-            };
+                ledCore.className = 'w-6 h-8 rounded-full border-2 border-amber-100 bg-white/80 shadow-[0_0_12px_#fff] transition-all duration-300';
+                ledStateText.textContent = 'ĐÈN ĐANG BẬT (ON)';
+                ledStateText.className = 'text-2xl font-extrabold tracking-wide text-amber-300 drop-shadow';
+                ledStateDesc.textContent = 'Giá trị hiện tại trên Firebase là true.';
+                payloadBadge.textContent = 'Giá trị: true';
+                payloadBadge.className = 'mono px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold';
+            } else if (state === false) {
+                ledHalo.classList.remove('is-on');
+                ledHalo.classList.add('is-off');
+                ledBulb.classList.remove('is-on');
+                ledBulb.classList.add('is-off');
+                ledPulse.classList.add('hidden');
 
-            const treeLocations = [];
-
-            for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x++) {
-                for (let z = -WORLD_RADIUS; z <= WORLD_RADIUS; z++) {
-                    const topY = getTerrainHeight(x, z);
-
-                    // Tạo các lớp đất đá từ đáy (y = -2) lên bề mặt
-                    for (let y = -2; y <= topY; y++) {
-                        let type = 'stone';
-                        if (y === topY) type = 'grass';
-                        else if (y >= topY - 2) type = 'dirt';
-                        addBlock(x, y, z, type);
-                    }
-
-                    // Đánh dấu vị trí mọc cây ngẫu nhiên (tránh khu vực trung tâm xuất phát)
-                    if (Math.abs(x) > 3 || Math.abs(z) > 3) {
-                        if (Math.abs(x) < WORLD_RADIUS - 2 && Math.abs(z) < WORLD_RADIUS - 2) {
-                            if (Math.random() < 0.022) {
-                                treeLocations.push({ x, y: topY + 1, z });
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Dựng cây sồi tại các điểm đã chọn
-            treeLocations.forEach(({ x, y, z }) => {
-                const trunkHeight = 4 + Math.floor(Math.random() * 2);
-                // Thân cây
-                for (let i = 0; i < trunkHeight; i++) {
-                    addBlock(x, y + i, z, 'wood');
-                }
-                // Tán lá
-                const leafStart = y + trunkHeight - 2;
-                const leafEnd = y + trunkHeight + 1;
-                for (let ly = leafStart; ly <= leafEnd; ly++) {
-                    const radius = ly === leafEnd ? 1 : 2;
-                    for (let lx = -radius; lx <= radius; lx++) {
-                        for (let lz = -radius; lz <= radius; lz++) {
-                            if (Math.abs(lx) === radius && Math.abs(lz) === radius && Math.random() < 0.4) continue;
-                            addBlock(x + lx, ly, z + lz, 'leaves');
-                        }
-                    }
-                }
-            });
-
-            respawnPlayer();
-        }
-
-        /**
-         * ĐIỀU KHIỂN NHÂN VẬT GÓC NHÌN THỨ NHẤT & VẬT LÝ VA CHẠM
-         */
-        const player = {
-            position: new THREE.Vector3(0, 12, 0),
-            velocity: new THREE.Vector3(0, 0, 0),
-            yaw: 0,
-            pitch: 0,
-            height: 1.72,
-            eyeOffset: 1.55,
-            radius: 0.3,
-            speed: 5.8,
-            jumpForce: 8.6,
-            gravity: 23.0,
-            onGround: false
-        };
-
-        function respawnPlayer() {
-            // Tìm độ cao mặt đất tại (0, 0)
-            let spawnY = 12;
-            for (let y = 15; y >= -2; y--) {
-                if (hasBlock(0, y, 0)) {
-                    spawnY = y + 1.5;
-                    break;
-                }
-            }
-            player.position.set(0, spawnY, 0);
-            player.velocity.set(0, 0, 0);
-            player.yaw = 0;
-            player.pitch = -0.15;
-        }
-
-        // Kiểm tra va chạm hộp (AABB) của người chơi với các khối trong thế giới
-        function checkCollision(pos) {
-            const minX = Math.floor(pos.x - player.radius + 0.5);
-            const maxX = Math.floor(pos.x + player.radius + 0.5);
-            const minY = Math.floor(pos.y + 0.5);
-            const maxY = Math.floor(pos.y + player.height + 0.5);
-            const minZ = Math.floor(pos.z - player.radius + 0.5);
-            const maxZ = Math.floor(pos.z + player.radius + 0.5);
-
-            for (let x = minX; x <= maxX; x++) {
-                for (let y = minY; y <= maxY; y++) {
-                    for (let z = minZ; z <= maxZ; z++) {
-                        if (hasBlock(x, y, z)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-            return false;
-        }
-
-        // Trạng thái phím bấm
-        const keys = {
-            KeyW: false, KeyS: false, KeyA: false, KeyD: false,
-            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
-            Space: false
-        };
-
-        window.addEventListener('keydown', (e) => {
-            if (e.code in keys) {
-                keys[e.code] = true;
-            }
-            // Chọn khối bằng phím số 1 - 6
-            if (e.key >= '1' && e.key <= '6') {
-                selectHotbarSlot(parseInt(e.key) - 1);
-            }
-            // Đặt khối bằng phím E hoặc F
-            if (e.code === 'KeyE' || e.code === 'KeyF') {
-                if (isGameActive) interactBlock('place');
-            }
-        });
-
-        window.addEventListener('keyup', (e) => {
-            if (e.code in keys) {
-                keys[e.code] = false;
-            }
-        });
-
-        // Cuộn chuột để đổi ô vật phẩm
-        window.addEventListener('wheel', (e) => {
-            if (!isGameActive) return;
-            if (e.deltaY > 0) {
-                selectHotbarSlot((selectedSlot + 1) % BLOCK_TYPES.length);
-            } else if (e.deltaY < 0) {
-                selectHotbarSlot((selectedSlot - 1 + BLOCK_TYPES.length) % BLOCK_TYPES.length);
-            }
-        });
-
-        /**
-         * QUẢN LÝ POINTER LOCK & XOAY CAMERA BẰNG CHUỘT
-         */
-        let isGameActive = false;
-        const overlayMenu = document.getElementById('overlay-menu');
-        const startBtn = document.getElementById('start-btn');
-
-        function lockPointer() {
-            soundFX.init();
-            if (canvas.requestPointerLock) {
-                canvas.requestPointerLock();
+                ledCore.className = 'w-6 h-8 rounded-full border-2 border-slate-500/50 bg-transparent transition-all duration-300';
+                ledStateText.textContent = 'ĐÈN ĐANG TẮT (OFF)';
+                ledStateText.className = 'text-2xl font-extrabold tracking-wide text-slate-300';
+                ledStateDesc.textContent = 'Giá trị hiện tại trên Firebase là false.';
+                payloadBadge.textContent = 'Giá trị: false';
+                payloadBadge.className = 'mono px-2.5 py-1 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold';
             } else {
-                // Dự phòng cho trình duyệt di động không hỗ trợ PointerLock
-                isGameActive = true;
-                overlayMenu.style.display = 'none';
+                ledHalo.classList.remove('is-on');
+                ledHalo.classList.add('is-off');
+                ledBulb.classList.remove('is-on');
+                ledBulb.classList.add('is-off');
+                ledPulse.classList.add('hidden');
+
+                ledCore.className = 'w-6 h-8 rounded-full border-2 border-slate-600/50 bg-transparent transition-all duration-300';
+                ledStateText.textContent = 'TRẠNG THÁI TRỐNG (null)';
+                ledStateText.className = 'text-2xl font-extrabold tracking-wide text-slate-400';
+                ledStateDesc.textContent = 'Node /led trên Firebase hiện đang là null hoặc chưa có giá trị.';
+                payloadBadge.textContent = 'Giá trị: null';
+                payloadBadge.className = 'mono px-2.5 py-1 rounded-md bg-slate-800 text-slate-400 border border-slate-700';
             }
         }
-
-        startBtn.addEventListener('click', lockPointer);
-        document.getElementById('menu-open-btn').addEventListener('click', () => {
-            if (document.pointerLockElement) document.exitPointerLock();
-            isGameActive = false;
-            overlayMenu.style.display = 'flex';
-            startBtn.textContent = 'TIẾP TỤC CHƠI';
-        });
-
-        document.addEventListener('pointerlockchange', () => {
-            if (document.pointerLockElement === canvas) {
-                isGameActive = true;
-                overlayMenu.style.display = 'none';
-            } else {
-                isGameActive = false;
-                overlayMenu.style.display = 'flex';
-                startBtn.textContent = 'TIẾP TỤC CHƠI';
-            }
-        });
-
-        document.addEventListener('mousemove', (e) => {
-            if (!isGameActive) return;
-            const sensitivity = 0.0022;
-            player.yaw -= e.movementX * sensitivity;
-            player.pitch -= e.movementY * sensitivity;
-            // Giới hạn góc ngẩng/cúi đầu tránh lật camera
-            const maxPitch = Math.PI / 2 - 0.02;
-            player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
-        });
-
-        // Hỗ trợ vuốt cảm ứng để xoay camera trên điện thoại
-        let lastTouchX = 0, lastTouchY = 0;
-        canvas.addEventListener('touchstart', (e) => {
-            if (e.touches.length === 1) {
-                lastTouchX = e.touches[0].clientX;
-                lastTouchY = e.touches[0].clientY;
-            }
-        }, { passive: true });
-
-        canvas.addEventListener('touchmove', (e) => {
-            if (!isGameActive || e.touches.length !== 1) return;
-            const dx = e.touches[0].clientX - lastTouchX;
-            const dy = e.touches[0].clientY - lastTouchY;
-            lastTouchX = e.touches[0].clientX;
-            lastTouchY = e.touches[0].clientY;
-
-            player.yaw -= dx * 0.005;
-            player.pitch -= dy * 0.005;
-            const maxPitch = Math.PI / 2 - 0.02;
-            player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
-        }, { passive: true });
 
         /**
-         * TƯƠNG TÁC KHỐI (RAYCASTING ĐẬP / ĐẶT KHỐI)
+         * Cập nhật hộp phản hồi chi tiết (thành công hoặc lỗi).
          */
-        const raycaster = new THREE.Raycaster();
-        raycaster.far = 6.5; // Tầm với tối đa 6.5 khối
-        const screenCenter = new THREE.Vector2(0, 0);
-        let targetHit = null;
+        function renderResponseBox({ ok, title, meta, detail }) {
+            responseTitle.textContent = title;
+            responseMeta.textContent = meta;
+            responseDetail.textContent = detail;
 
-        function updateTargetBlock() {
-            raycaster.setFromCamera(screenCenter, camera);
-            const intersects = raycaster.intersectObjects(blockMeshes, false);
-
-            if (intersects.length > 0) {
-                targetHit = intersects[0];
-                const { x, y, z } = targetHit.object.userData;
-                highlightMesh.position.set(x, y, z);
-                highlightMesh.visible = true;
+            if (ok === true) {
+                responseBox.className = 'rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-4 space-y-1.5';
+                responseTitle.className = 'font-bold text-emerald-300';
+                responseDetail.className = 'mono text-xs sm:text-sm text-emerald-100 break-all';
+                connDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+                connLabel.textContent = 'Thành công';
+                connLabel.className = 'font-semibold text-emerald-300 mono';
+            } else if (ok === false) {
+                responseBox.className = 'rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 space-y-1.5';
+                responseTitle.className = 'font-bold text-rose-300';
+                responseDetail.className = 'mono text-xs sm:text-sm text-rose-200 break-all';
+                connDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+                connLabel.textContent = 'Lỗi kết nối';
+                connLabel.className = 'font-semibold text-rose-300 mono';
             } else {
-                targetHit = null;
-                highlightMesh.visible = false;
+                responseBox.className = 'rounded-xl border border-sky-500/30 bg-slate-950/85 p-4 space-y-1.5';
+                responseTitle.className = 'font-bold text-sky-300';
+                responseDetail.className = 'mono text-xs sm:text-sm text-slate-300 break-all';
+                connDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping';
+                connLabel.textContent = 'Đang gửi...';
+                connLabel.className = 'font-semibold text-sky-300 mono';
             }
         }
-
-        function interactBlock(action) {
-            if (!targetHit) return;
-            const { x, y, z, type } = targetHit.object.userData;
-
-            if (action === 'break') {
-                const removedType = removeBlock(x, y, z);
-                if (removedType) {
-                    soundFX.playBlockSound('break', removedType);
-                }
-            } else if (action === 'place') {
-                const normal = targetHit.face.normal;
-                const nx = x + Math.round(normal.x);
-                const ny = y + Math.round(normal.y);
-                const nz = z + Math.round(normal.z);
-
-                const chosenBlock = BLOCK_TYPES[selectedSlot].id;
-
-                // Thêm tạm khối để kiểm tra xem có đè lên vị trí đứng của người chơi không
-                if (addBlock(nx, ny, nz, chosenBlock)) {
-                    if (checkCollision(player.position)) {
-                        // Hoàn tác nếu khối đè vào người chơi
-                        removeBlock(nx, ny, nz);
-                    } else {
-                        soundFX.playBlockSound('place', chosenBlock);
-                    }
-                }
-            }
-        }
-
-        // Nhấp chuột trái (đập) / chuột phải (đặt)
-        window.addEventListener('mousedown', (e) => {
-            if (!isGameActive) return;
-            if (e.button === 0) {
-                interactBlock('break');
-            } else if (e.button === 2) {
-                interactBlock('place');
-            }
-        });
-
-        // Ngăn menu chuột phải mặc định của trình duyệt
-        window.addEventListener('contextmenu', (e) => e.preventDefault());
 
         /**
-         * THANH CÔNG CỤ HOTBAR & CÁC NÚT GIAO DIỆN
+         * Thêm một dòng mới vào bảng Nhật ký hoạt động.
          */
-        let selectedSlot = 0;
-        const hotbarEl = document.getElementById('hotbar');
-        const selectedNameEl = document.getElementById('selected-block-name');
+        function appendActivityLog({ method, payload, status, durationMs, success, message }) {
+            const emptyRow = document.getElementById('empty-log-row');
+            if (emptyRow) {
+                emptyRow.remove();
+            }
 
-        function initHotbar() {
-            hotbarEl.innerHTML = '';
-            BLOCK_TYPES.forEach((block, index) => {
-                const slot = document.createElement('div');
-                slot.className = 'slot' + (index === selectedSlot ? ' active' : '');
-                slot.innerHTML = `
-                    <span class="slot-key">${index + 1}</span>
-                    <div class="slot-icon" style="background-color: ${block.iconColor};"></div>
-                `;
-                slot.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    selectHotbarSlot(index);
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('vi-VN', { hour12: false }) + '.' + String(now.getMilliseconds()).padStart(3, '0');
+
+            const methodBadgeClass = method === 'PUT'
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                : 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+
+            const statusBadgeClass = success
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-900/60 transition';
+            tr.innerHTML = `
+                <td class="py-2.5 px-3.5 text-slate-400 whitespace-nowrap">${timeStr}</td>
+                <td class="py-2.5 px-3.5 whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded border font-bold ${methodBadgeClass}">${method}</span>
+                </td>
+                <td class="py-2.5 px-3.5 font-semibold text-white whitespace-nowrap">${payload}</td>
+                <td class="py-2.5 px-3.5 whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded border ${statusBadgeClass}">${status}</span>
+                </td>
+                <td class="py-2.5 px-3.5 text-slate-300 whitespace-nowrap">${durationMs} ms</td>
+                <td class="py-2.5 px-3.5 ${success ? 'text-slate-300' : 'text-rose-300'} font-sans">${escapeHtml(message)}</td>
+            `;
+
+            logBody.prepend(tr);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function setControlsDisabled(disabled) {
+            btnOn.disabled = disabled;
+            btnOff.disabled = disabled;
+            btnGet.disabled = disabled;
+        }
+
+        /**
+         * Gửi giá trị boolean (true hoặc false) lên Firebase bằng fetch() với phương thức PUT.
+         * @param {boolean} value
+         */
+        async function sendLedPut(value) {
+            const startTime = performance.now();
+            const payloadStr = JSON.stringify(value);
+
+            let url;
+            try {
+                url = getEndpointUrl();
+            } catch (err) {
+                renderResponseBox({
+                    ok: false,
+                    title: 'Lỗi cấu hình URL',
+                    meta: 'PUT • ---',
+                    detail: err.message
                 });
-                hotbarEl.appendChild(slot);
+                appendActivityLog({
+                    method: 'PUT',
+                    payload: payloadStr,
+                    status: 'URL ERR',
+                    durationMs: 0,
+                    success: false,
+                    message: err.message
+                });
+                return;
+            }
+
+            setControlsDisabled(true);
+            renderResponseBox({
+                ok: null,
+                title: `Đang gửi PUT (${payloadStr})...`,
+                meta: 'PUT • Đang chờ Firebase',
+                detail: `${url}  <--  ${payloadStr}`
             });
-            selectedNameEl.textContent = BLOCK_TYPES[selectedSlot].name;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(value)
+                });
+
+                const durationMs = Math.round(performance.now() - startTime);
+                const responseText = await response.text();
+                let parsedData;
+                try {
+                    parsedData = responseText ? JSON.parse(responseText) : null;
+                } catch {
+                    parsedData = responseText;
+                }
+
+                if (!response.ok) {
+                    const errMsg = typeof parsedData === 'object' && parsedData?.error
+                        ? parsedData.error
+                        : (responseText || `HTTP ${response.status} ${response.statusText}`);
+                    throw new Error(errMsg);
+                }
+
+                // Cập nhật mô phỏng bóng đèn theo giá trị đã ghi thành công
+                const finalState = typeof parsedData === 'boolean' ? parsedData : value;
+                renderLedState(finalState);
+
+                renderResponseBox({
+                    ok: true,
+                    title: `Ghi thành công: LED = ${String(finalState)}`,
+                    meta: `PUT • HTTP ${response.status} • ${durationMs} ms`,
+                    detail: `Phản hồi Firebase: ${JSON.stringify(parsedData)}`
+                });
+
+                appendActivityLog({
+                    method: 'PUT',
+                    payload: JSON.stringify(finalState),
+                    status: `${response.status} OK`,
+                    durationMs,
+                    success: true,
+                    message: `Đã cập nhật trạng thái LED thành ${finalState ? 'BẬT (true)' : 'TẮT (false)'}`
+                });
+            } catch (error) {
+                const durationMs = Math.round(performance.now() - startTime);
+                const msg = error?.message || 'Không thể kết nối tới Firebase Realtime Database.';
+
+                renderResponseBox({
+                    ok: false,
+                    title: 'Gửi PUT thất bại',
+                    meta: `PUT • Lỗi • ${durationMs} ms`,
+                    detail: `${msg} (Kiểm tra mạng hoặc Firebase Rules đọc/ghi)`
+                });
+
+                appendActivityLog({
+                    method: 'PUT',
+                    payload: payloadStr,
+                    status: 'FAILED',
+                    durationMs,
+                    success: false,
+                    message: msg
+                });
+            } finally {
+                setControlsDisabled(false);
+            }
         }
-
-        function selectHotbarSlot(index) {
-            selectedSlot = index;
-            const slots = document.querySelectorAll('.slot');
-            slots.forEach((s, i) => {
-                s.classList.toggle('active', i === selectedSlot);
-            });
-            selectedNameEl.textContent = BLOCK_TYPES[selectedSlot].name;
-        }
-
-        // Nút bật/tắt âm thanh
-        const soundBtn = document.getElementById('sound-toggle-btn');
-        soundBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            soundFX.enabled = !soundFX.enabled;
-            soundBtn.textContent = `Âm thanh: ${soundFX.enabled ? 'BẬT' : 'TẮT'}`;
-        });
-
-        // Nút tạo thế giới mới & về vị trí xuất phát
-        document.getElementById('regen-world-btn').addEventListener('click', () => {
-            generateWorld();
-            lockPointer();
-        });
-
-        document.getElementById('reset-pos-btn').addEventListener('click', () => {
-            respawnPlayer();
-            lockPointer();
-        });
-
-        // Gắn sự kiện cho các nút cảm ứng di động
-        const bindTouchKey = (btnId, keyCode) => {
-            const btn = document.getElementById(btnId);
-            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
-            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
-        };
-        bindTouchKey('btn-up', 'KeyW');
-        bindTouchKey('btn-down', 'KeyS');
-        bindTouchKey('btn-left', 'KeyA');
-        bindTouchKey('btn-right', 'KeyD');
-        bindTouchKey('btn-mob-jump', 'Space');
-
-        document.getElementById('btn-mob-break').addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            interactBlock('break');
-        });
-        document.getElementById('btn-mob-place').addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            interactBlock('place');
-        });
 
         /**
-         * VÒNG LẶP CẬP NHẬT VẬT LÝ VÀ RENDER CHÍNH
+         * Đọc trạng thái hiện tại từ Firebase bằng fetch() với phương thức GET.
+         * @param {boolean} isSilentPoll - true nếu gọi từ chế độ tự động đọc nền
          */
-        let lastTime = performance.now();
-        let frameCount = 0;
-        let lastFpsUpdate = lastTime;
+        async function fetchLedGet(isSilentPoll = false) {
+            const startTime = performance.now();
 
-        const fpsEl = document.getElementById('fps-val');
-        const posEl = document.getElementById('pos-val');
-
-        function updatePhysics(dt) {
-            // Tính hướng di chuyển dựa theo góc xoay ngang (yaw)
-            const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-            const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-
-            const moveDir = new THREE.Vector3(0, 0, 0);
-            if (keys.KeyW || keys.ArrowUp) moveDir.add(forward);
-            if (keys.KeyS || keys.ArrowDown) moveDir.sub(forward);
-            if (keys.KeyD || keys.ArrowRight) moveDir.add(right);
-            if (keys.KeyA || keys.ArrowLeft) moveDir.sub(right);
-
-            if (moveDir.lengthSq() > 0) {
-                moveDir.normalize();
-            }
-
-            player.velocity.x = moveDir.x * player.speed;
-            player.velocity.z = moveDir.z * player.speed;
-
-            // Nhảy
-            if (keys.Space && player.onGround) {
-                player.velocity.y = player.jumpForce;
-                player.onGround = false;
-                soundFX.playBlockSound('jump');
-            }
-
-            // Áp dụng trọng lực
-            player.velocity.y -= player.gravity * dt;
-
-            // Di chuyển và xử lý va chạm từng trục (X -> Z -> Y) để trượt mượt theo tường
-            // Trục X
-            player.position.x += player.velocity.x * dt;
-            if (checkCollision(player.position)) {
-                player.position.x -= player.velocity.x * dt;
-            }
-
-            // Trục Z
-            player.position.z += player.velocity.z * dt;
-            if (checkCollision(player.position)) {
-                player.position.z -= player.velocity.z * dt;
-            }
-
-            // Trục Y
-            player.position.y += player.velocity.y * dt;
-            if (checkCollision(player.position)) {
-                if (player.velocity.y < 0) {
-                    player.onGround = true;
+            let url;
+            try {
+                url = getEndpointUrl();
+            } catch (err) {
+                if (!isSilentPoll) {
+                    renderResponseBox({
+                        ok: false,
+                        title: 'Lỗi cấu hình URL',
+                        meta: 'GET • ---',
+                        detail: err.message
+                    });
                 }
-                player.position.y -= player.velocity.y * dt;
-                player.velocity.y = 0;
-            } else {
-                player.onGround = false;
+                return;
             }
 
-            // Nếu người chơi rơi khỏi bản đồ thì hồi sinh về điểm xuất phát
-            if (player.position.y < -15) {
-                respawnPlayer();
+            if (!isSilentPoll) {
+                setControlsDisabled(true);
+                renderResponseBox({
+                    ok: null,
+                    title: 'Đang đồng bộ trạng thái (GET)...',
+                    meta: 'GET • Đang chờ Firebase',
+                    detail: url
+                });
             }
 
-            // Cập nhật vị trí và góc quay Camera
-            camera.position.set(
-                player.position.x,
-                player.position.y + player.eyeOffset,
-                player.position.z
-            );
-            camera.rotation.order = 'YXZ';
-            camera.rotation.y = player.yaw;
-            camera.rotation.x = player.pitch;
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                const durationMs = Math.round(performance.now() - startTime);
+                const text = await response.text();
+                let data;
+                try {
+                    data = text ? JSON.parse(text) : null;
+                } catch {
+                    data = text;
+                }
+
+                if (!response.ok) {
+                    const errMsg = typeof data === 'object' && data?.error
+                        ? data.error
+                        : (text || `HTTP ${response.status} ${response.statusText}`);
+                    throw new Error(errMsg);
+                }
+
+                renderLedState(data);
+
+                if (!isSilentPoll) {
+                    renderResponseBox({
+                        ok: true,
+                        title: `Đồng bộ thành công: ${JSON.stringify(data)}`,
+                        meta: `GET • HTTP ${response.status} • ${durationMs} ms`,
+                        detail: `Dữ liệu đọc từ Firebase: ${JSON.stringify(data)}`
+                    });
+                } else {
+                    connDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+                    connLabel.textContent = `Đồng bộ (${durationMs}ms)`;
+                    connLabel.className = 'font-semibold text-emerald-300 mono';
+                }
+
+                appendActivityLog({
+                    method: 'GET',
+                    payload: JSON.stringify(data),
+                    status: `${response.status} OK`,
+                    durationMs,
+                    success: true,
+                    message: isSilentPoll ? 'Tự động đồng bộ trạng thái' : 'Đọc trạng thái thành công'
+                });
+            } catch (error) {
+                const durationMs = Math.round(performance.now() - startTime);
+                const msg = error?.message || 'Lỗi khi đọc dữ liệu từ Firebase.';
+
+                if (!isSilentPoll) {
+                    renderResponseBox({
+                        ok: false,
+                        title: 'Đọc GET thất bại',
+                        meta: `GET • Lỗi • ${durationMs} ms`,
+                        detail: `${msg} (Kiểm tra mạng hoặc quyền đọc Firebase Rules)`
+                    });
+                }
+
+                appendActivityLog({
+                    method: 'GET',
+                    payload: '--',
+                    status: 'FAILED',
+                    durationMs,
+                    success: false,
+                    message: msg
+                });
+            } finally {
+                if (!isSilentPoll) {
+                    setControlsDisabled(false);
+                }
+            }
         }
 
-        function animate(now) {
-            requestAnimationFrame(animate);
+        // Gắn sự kiện cho các nút điều khiển
+        btnOn.addEventListener('click', () => sendLedPut(true));
+        btnOff.addEventListener('click', () => sendLedPut(false));
+        btnGet.addEventListener('click', () => fetchLedGet(false));
 
-            const dt = Math.min((now - lastTime) / 1000, 0.05);
-            lastTime = now;
-
-            // Cập nhật bộ đếm FPS mỗi 0.5 giây
-            frameCount++;
-            if (now - lastFpsUpdate >= 500) {
-                const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
-                fpsEl.textContent = fps;
-                frameCount = 0;
-                lastFpsUpdate = now;
-            }
-
-            if (isGameActive) {
-                updatePhysics(dt);
-                updateTargetBlock();
-                posEl.textContent = `${player.position.x.toFixed(1)}, ${player.position.y.toFixed(1)}, ${player.position.z.toFixed(1)}`;
-            }
-
-            renderer.render(scene, camera);
-        }
-
-        // Xử lý thay đổi kích thước cửa sổ trình duyệt
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+        resetUrlBtn.addEventListener('click', () => {
+            urlInput.value = DEFAULT_FIREBASE_URL;
+            renderResponseBox({
+                ok: true,
+                title: 'Đã khôi phục URL mặc định',
+                meta: 'Sẵn sàng',
+                detail: DEFAULT_FIREBASE_URL
+            });
         });
 
-        // Khởi chạy game khi tải trang hoàn tất
-        window.onload = function () {
-            initHotbar();
-            generateWorld();
-            // Đặt góc nhìn ban đầu đẹp mắt trên màn hình chờ
-            camera.position.set(0, 10, 0);
-            camera.rotation.order = 'YXZ';
-            camera.rotation.y = player.yaw;
-            camera.rotation.x = player.pitch;
-            requestAnimationFrame(animate);
-        };
+        copyUrlBtn.addEventListener('click', () => {
+            const currentUrl = urlInput.value.trim();
+            if (!currentUrl) return;
+
+            // Sử dụng execCommand để tương thích tốt trong môi trường iframe
+            const tempInput = document.createElement('textarea');
+            tempInput.value = currentUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                const oldText = copyUrlBtn.textContent;
+                copyUrlBtn.textContent = 'Đã sao chép!';
+                setTimeout(() => {
+                    copyUrlBtn.textContent = oldText;
+                }, 1400);
+            } catch {
+                // Bỏ qua nếu trình duyệt chặn
+            }
+            document.body.removeChild(tempInput);
+        });
+
+        clearLogBtn.addEventListener('click', () => {
+            logBody.innerHTML = `
+                <tr id="empty-log-row">
+                    <td colspan="6" class="py-6 px-4 text-center text-slate-500 font-sans">
+                        Nhật ký đã được xóa.
+                    </td>
+                </tr>
+            `;
+        });
+
+        autoPollToggle.addEventListener('change', () => {
+            if (pollIntervalId) {
+                clearInterval(pollIntervalId);
+                pollIntervalId = null;
+            }
+            if (autoPollToggle.checked) {
+                fetchLedGet(true);
+                pollIntervalId = setInterval(() => {
+                    fetchLedGet(true);
+                }, 3000);
+            }
+        });
+
+        // Khởi tạo giao diện ban đầu và thử đồng bộ trạng thái hiện tại từ Firebase
+        window.addEventListener('DOMContentLoaded', () => {
+            renderLedState(null);
+            fetchLedGet(false);
+        });
     </script>
 </body>
 </html>
